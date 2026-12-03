@@ -3,27 +3,19 @@ from itertools import combinations
 
 script_dir = Path(__file__).resolve().parent
 
-with open(script_dir / "input.txt", "r") as f:
-    trees = []
-    all_trees = set()
-    for row, line in enumerate(f.readlines()):
-        rowset = []
-        for col, c in enumerate(line.strip()):
-            if c == "#":
-                rowset.append(col)
-                all_trees.add((row, col))
-        trees.append(rowset)
+with open(script_dir / "input.txt") as f:
+    trees = {
+        (r, c)
+        for r, line in enumerate(f.readlines())
+        for c, char in enumerate(line.strip())
+        if char == "#"
+    }
+
 sqs = sum(
-    other_col > col
-    and (row + other_col - col, col - other_row + row) in all_trees
-    and (
-        other_col - col + other_row,
-        row - other_row + other_col,
-    )
-    in all_trees
-    for (row, treeset) in enumerate(trees)
-    for col in treeset
-    for other_row in range(row, len(trees))
-    for other_col in trees[other_row]
+    (r1 + dc, c1 - (r2 - r1)) in trees and (r2 + dc, c2 - (r2 - r1)) in trees
+    for (r1, c1), (r2, c2) in combinations(sorted(trees), 2)
+    if (dc := c2 - c1) > 0
 )
+
+
 print(f"Part 2: {sqs}")
