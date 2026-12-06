@@ -15,50 +15,26 @@ with open(script_dir / "input.txt") as f:
 
 width = int(sqrt(len(wires)))
 
-corners = [t for t in wires.keys() if len(wires[t]) == 2]
-sides = [t for t in wires.keys() if len(wires[t]) == 3]
-seen = set()
+grid = [[None] * width for _ in range(width)]
+grid[0][0] = next(t for t in wires.keys() if len(wires[t]) == 2)
+grid[0][1] = wires[grid[0][0]][0]
+grid[1][0] = wires[grid[0][0]][1]
 
-
-grid = [[corners[0]]]
-for i in range(width - 2):
-    grid[0].append(
-        next(
-            k
-            for k in wires[grid[0][-1]]
-            if k not in corners and len(wires[k]) == 3 and k not in grid[0]
-        )
+for c in range(2, width):
+    grid[0][c] = next(
+        k for k in wires[grid[0][c - 1]] if k != grid[0][c - 2] and len(wires[k]) <= 3
     )
-grid[0].append(next(k for k in wires[grid[0][-1]] if k in corners))
-seen.update(grid[0])
-for i in range(1, width - 1):
-    row = [next(k for k in sides if k not in seen and k in wires[grid[-1][0]])]
-    seen.add(row[0])
-    for i in range(1, width - 1):
-        k = next(
-            k
-            for k in wires[row[-1]]
-            if k not in corners and k not in seen and k in wires[grid[-1][i]]
-        )
-        row.append(k)
-        seen.add(k)
-    k = next(k for k in sides if k not in seen and k in wires[grid[-1][-1]])
-    row.append(k)
-    seen.add(k)
-    grid.append(row)
-
-row = [next(k for k in corners if k not in seen and k in wires[grid[-1][0]])]
-seen.add(row[0])
-for i in range(1, width - 1):
-    k = next(
-        k
-        for k in wires[row[-1]]
-        if k not in seen and k not in grid[-1] and k in wires[grid[-1][i]]
+    grid[c][0] = next(
+        k for k in wires[grid[c - 1][0]] if k != grid[c - 2][0] and len(wires[k]) <= 3
     )
-    seen.add(k)
-    row.append(k)
-row.append(next(k for k in wires[row[-1]] if k in corners))
-grid.append(row)
+
+for r in range(1, width):
+    for c in range(1, width):
+        grid[r][c] = next(
+            k
+            for k in wires[grid[r - 1][c]]
+            if k in wires[grid[r][c - 1]] and k != grid[r - 1][c - 1]
+        )
 
 
 def rotate(grid):
@@ -88,7 +64,7 @@ for flip in flips:
 
 
 def get_coords_of_id(grid, k_want):
-    for r, row in enumerate(orientation):
+    for r, row in enumerate(grid):
         for c, k in enumerate(row):
             if k == k_want:
                 return r * 1j + c
@@ -104,3 +80,4 @@ for orientation in orientations:
     if two - diff == 29j + 59 and three - diff == 56j + 35:
         res = get_coords_of_id(orientation, "2026") - diff
         print(f"Part 2: {int(res.imag)},{int(res.real)}")
+        break
