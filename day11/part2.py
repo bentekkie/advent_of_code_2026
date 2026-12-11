@@ -27,34 +27,16 @@ class Range:
         return self.lower < other.lower
 
 
-def ltsub(lt: int, val: int, acc: Range, ret: list[Range]):
+def ltf(lt: int, val: int, acc: Range, k: Range, ret: list[Range]):
     if acc.upper >= lt:
         ret.append(Range(max(lt, acc.lower), acc.upper))
-    k = val - acc
     if k.lower < lt:
         ret.append(Range(k.lower, min(lt - 1, k.upper)))
 
 
-def ltadd(lt: int, val: int, acc: Range, ret: list[Range]):
-    if acc.upper >= lt:
-        ret.append(Range(max(lt, acc.lower), acc.upper))
-    k = acc - val
-    if k.lower < lt:
-        ret.append(Range(k.lower, min(lt - 1, k.upper)))
-
-
-def gtsub(gt: int, val: int, acc: Range, ret: list[Range]):
+def gtf(gt: int, val: int, acc: Range, k: Range, ret: list[Range]):
     if acc.lower <= gt:
         ret.append(Range(acc.lower, min(gt, acc.upper)))
-    k = val - acc
-    if k.upper > gt:
-        ret.append(Range(max(gt + 1, k.lower), k.upper))
-
-
-def gtadd(gt: int, val: int, acc: Range, ret: list[Range]):
-    if acc.lower <= gt:
-        ret.append(Range(acc.lower, min(gt, acc.upper)))
-    k = acc - val
     if k.upper > gt:
         ret.append(Range(max(gt + 1, k.lower), k.upper))
 
@@ -74,18 +56,18 @@ def parse_line(line: str):
             lt = int(parts[1].removeprefix("acc < "))
             if " - acc" in parts[0]:
                 val = int(parts[0].removesuffix(" - acc"))
-                return lambda acc, ret: ltsub(lt, val, acc, ret)
+                return lambda acc, ret: ltf(lt, val, acc, val - acc, ret)
             else:
                 val = int(parts[0].removeprefix("acc + "))
-                return lambda acc, ret: ltadd(lt, val, acc, ret)
+                return lambda acc, ret: ltf(lt, val, acc, acc - val, ret)
         else:
             gt = int(parts[1].removeprefix("acc > "))
             if " - acc" in parts[0]:
                 val = int(parts[0].removesuffix(" - acc"))
-                return lambda acc, ret: gtsub(gt, val, acc, ret)
+                return lambda acc, ret: gtf(gt, val, acc, val - acc, ret)
             else:
                 val = int(parts[0].removeprefix("acc + "))
-                return lambda acc, ret: gtadd(gt, val, acc, ret)
+                return lambda acc, ret: gtf(gt, val, acc, acc - val, ret)
 
 
 def merge_ranges(ranges: list[Range]):
