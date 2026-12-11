@@ -1,44 +1,6 @@
 from pathlib import Path
-from dataclasses import dataclass
 
 script_dir = Path(__file__).resolve().parent
-
-
-@dataclass(frozen=True)
-class Range:
-    lower: int
-    upper: int
-
-    def __sub__(self, other):
-        return Range(self.lower - other, self.upper - other)
-
-    def __rsub__(self, other):
-        return Range(other - self.upper, other - self.lower)
-
-    def __add__(self, other):
-        return Range(self.lower + other, self.upper + other)
-
-    def __len__(self):
-        return self.upper - self.lower + 1
-
-    def __lt__(self, other):
-        if not isinstance(other, Range):
-            return NotImplemented
-        return self.lower < other.lower
-
-
-def ltf(lt: int, val: int, acc: Range, k: Range, ret: list[Range]):
-    if acc.upper >= lt:
-        ret.append(Range(max(lt, acc.lower), acc.upper))
-    if k.lower < lt:
-        ret.append(Range(k.lower, min(lt - 1, k.upper)))
-
-
-def gtf(gt: int, val: int, acc: Range, k: Range, ret: list[Range]):
-    if acc.lower <= gt:
-        ret.append(Range(acc.lower, min(gt, acc.upper)))
-    if k.upper > gt:
-        ret.append(Range(max(gt + 1, k.lower), k.upper))
 
 
 def parse_line(line: str):
@@ -47,47 +9,92 @@ def parse_line(line: str):
     if len(parts) == 1:
         if " - acc" in parts[0]:
             val = int(parts[0].removesuffix(" - acc"))
-            return lambda acc, ret: ret.append(val - acc)
+            return lambda ns: [(val - upper, val - lower) for lower, upper in ns]
         else:
             val = int(parts[0].removeprefix("acc + "))
-            return lambda acc, ret: ret.append(acc - val)
+            return lambda ns: [(lower - val, upper - val) for lower, upper in ns]
     else:
         if "<" in parts[1]:
             lt = int(parts[1].removeprefix("acc < "))
             if " - acc" in parts[0]:
                 val = int(parts[0].removesuffix(" - acc"))
-                return lambda acc, ret: ltf(lt, val, acc, val - acc, ret)
+
+                def f(ns):
+                    ret = []
+                    for lower, upper in ns:
+                        if upper >= lt:
+                            ret.append((lt if lower < lt else lower, upper))
+                        k_lower, k_upper = val - upper, val - lower
+                        if k_lower < lt:
+                            ret.append((k_lower, k_upper if k_upper < lt else lt - 1))
+                    return ret
+
+                return f
             else:
                 val = int(parts[0].removeprefix("acc + "))
-                return lambda acc, ret: ltf(lt, val, acc, acc - val, ret)
+
+                def f(ns):
+                    ret = []
+                    for lower, upper in ns:
+                        if upper >= lt:
+                            ret.append((lt if lower < lt else lower, upper))
+                        k_lower, k_upper = lower - val, upper - val
+                        if k_lower < lt:
+                            ret.append((k_lower, k_upper if k_upper < lt else lt - 1))
+                    return ret
+
+                return f
         else:
             gt = int(parts[1].removeprefix("acc > "))
             if " - acc" in parts[0]:
                 val = int(parts[0].removesuffix(" - acc"))
-                return lambda acc, ret: gtf(gt, val, acc, val - acc, ret)
+
+                def f(ns):
+                    ret = []
+                    for lower, upper in ns:
+                        if lower <= gt:
+                            ret.append((lower, upper if upper <= gt else gt))
+                        k_lower, k_upper = val - upper, val - lower
+                        if k_upper > gt:
+                            ret.append((gt + 1 if k_lower <= gt else k_lower, k_upper))
+                    return ret
+
+                return f
             else:
                 val = int(parts[0].removeprefix("acc + "))
-                return lambda acc, ret: gtf(gt, val, acc, acc - val, ret)
+
+                def f(ns):
+                    ret = []
+                    for lower, upper in ns:
+                        if lower <= gt:
+                            ret.append((lower, upper if upper <= gt else gt))
+                        k_lower, k_upper = lower - val, upper - val
+                        if k_upper > gt:
+                            ret.append((gt + 1 if k_lower <= gt else k_lower, k_upper))
+                    return ret
+
+                return f
 
 
-def merge_ranges(ranges: list[Range]):
-    ranges = sorted(ranges)
-    ret = [ranges[0]]
-    for r in ranges[1:]:
-        if ret[-1].upper >= r.lower - 1:
-            ret[-1] = Range(ret[-1].lower, max(ret[-1].upper, r.upper))
+def merge_ranges(ranges):
+    ranges.sort()
+    ret = []
+    last_lower, last_upper = ranges[0]
+    for lower, upper in ranges[1:]:
+        if last_upper >= lower - 1:
+            if upper > last_upper:
+                last_upper = upper
         else:
-            ret.append(r)
+            ret.append((last_lower, last_upper))
+            last_lower, last_upper = lower, upper
+    ret.append((last_lower, last_upper))
     return ret
 
 
 with open(script_dir / "input.txt") as f:
     fs = [parse_line(line.strip()) for line in f.readlines()]
 
-ns = {Range(2026, 2026)}
-for i, f in enumerate(reversed(fs)):
-    ret = []
-    for n in ns:
-        f(n, ret)
-    ns = merge_ranges(ret)
-print(f"Part 2: {sum(len(n) for n in ns)}")
+ns = [(2026, 2026)]
+for f in reversed(fs):
+    ns = merge_ranges(f(ns))
+print(f"Part 2: {sum(u - lo + 1 for lo, u in ns)}")
